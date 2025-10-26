@@ -1,0 +1,32 @@
+# Template: Traefik base service
+# Este archivo ya está incluido en el user_data.sh
+# Aquí está como referencia
+
+version: '3.8'
+
+networks:
+  traefik-public:
+    external: true
+
+services:
+  traefik:
+    image: traefik:v3.2
+    container_name: traefik
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - traefik-public
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /opt/stack/traefik/traefik.yml:/traefik.yml:ro
+      - /opt/stack/traefik/certs:/certs
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.dashboard.rule=Host(`traefik.${ENV}.${APP}.${DOMAIN}`)"
+      - "traefik.http.routers.dashboard.service=api@internal"
+      - "traefik.http.routers.dashboard.entrypoints=websecure"
+      - "traefik.http.routers.dashboard.tls.certresolver=letsencrypt"

@@ -1,0 +1,52 @@
+# Template: EMQX MQTT Broker service
+# Agregar a docker-compose.yml
+
+  emqx:
+    image: emqx/emqx:5.8.3
+    container_name: emqx
+    restart: unless-stopped
+    networks:
+      - traefik-public
+      - backend
+    labels:
+      # Dashboard EMQX
+      - "traefik.enable=true"
+      - "traefik.http.routers.emqx-dashboard.rule=Host(`mqtt.${ENV}.${APP}.${DOMAIN}`)"
+      - "traefik.http.routers.emqx-dashboard.entrypoints=websecure"
+      - "traefik.http.routers.emqx-dashboard.tls.certresolver=letsencrypt"
+      - "traefik.http.services.emqx-dashboard.loadbalancer.server.port=18083"
+      
+      # WebSocket MQTT
+      - "traefik.http.routers.emqx-ws.rule=Host(`mqtt.${ENV}.${APP}.${DOMAIN}`) && PathPrefix(`/mqtt`)"
+      - "traefik.http.routers.emqx-ws.entrypoints=websecure"
+      - "traefik.http.routers.emqx-ws.tls.certresolver=letsencrypt"
+      - "traefik.http.services.emqx-ws.loadbalancer.server.port=8083"
+    volumes:
+      - emqx_data:/opt/emqx/data
+      - emqx_log:/opt/emqx/log
+    environment:
+      - EMQX_NAME=emqx
+      - EMQX_HOST=mqtt.${ENV}.${APP}.${DOMAIN}
+      - EMQX_DASHBOARD__DEFAULT_USERNAME=${EMQX_DASHBOARD_USER:-admin}
+      - EMQX_DASHBOARD__DEFAULT_PASSWORD=${EMQX_DASHBOARD_PASSWORD:-public}
+      - EMQX_ALLOW_ANONYMOUS=false
+    healthcheck:
+      test: ["CMD", "/opt/emqx/bin/emqx", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  emqx_data:
+    name: emqx_data
+    driver: local
+  emqx_log:
+    name: emqx_log
+    driver: local
+
+networks:
+  traefik-public:
+    external: true
+  backend:
+    name: backend
+    driver: bridge
